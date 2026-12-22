@@ -40,6 +40,25 @@ for _ in range(25):
     time += timedelta(seconds=random.randint(2, 8))
 add(time, "Accepted", "backup", "198.51.100.23")
 
+# Attack 3: one guess every 25 minutes, all day, to stay under the normal limit.
+time = DAY + timedelta(minutes=6)
+for number in range(48):
+    add(time, "Failed", ["root", "admin", "deploy"][number % 3], "203.0.113.150")
+    time += timedelta(minutes=random.randint(22, 28))
+
+# Attack 4: tries two passwords on each of nine accounts.
+time = DAY + timedelta(hours=11, minutes=40)
+for password in range(2):
+    for user in ["sara", "james", "priya", "tom", "aisha", "liam", "chloe", "omar", "grace"]:
+        add(time, "Failed", user, "203.0.113.88")
+        time += timedelta(seconds=random.randint(3, 9))
+
+# Attack 5: a group of hacked computers takes turns guessing one account.
+time = DAY + timedelta(hours=18, minutes=5)
+for number in range(14):
+    add(time, "Failed", "finance", f"192.0.2.{101 + number % 7}")
+    time += timedelta(seconds=random.randint(6, 16))
+
 rows.sort(key=lambda row: row[0])
 output = Path(__file__).resolve().parent.parent / "sample_logs" / "auth.log"
 with open(output, "w", encoding="utf-8", newline="\n") as file:

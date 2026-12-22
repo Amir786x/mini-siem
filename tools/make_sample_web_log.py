@@ -35,6 +35,19 @@ for payload, status in [
     add(time, "192.0.2.77", "/products?id=" + quote_plus(payload), status)
     time += timedelta(seconds=random.randint(8, 25))
 
+# The same visitor tries other attacks, after first hunting for hidden pages.
+time = DAY + timedelta(hours=10, minutes=48)
+for page in ["admin", "backup", "old", "test", "dev", "login", "wp-admin", "phpmyadmin", "config", "api", "db", "private",
+             "secret", "staging", "uploads", "tmp", "logs", "shell", "console", "panel", "manager", "setup", "install", ".git"]:
+    add(time, "192.0.2.77", "/" + page, 404, "gobuster/3.6")
+    time += timedelta(seconds=random.randint(1, 3))
+time = DAY + timedelta(hours=11, minutes=5)
+for target, status in [("/search?q=" + quote_plus("<script>alert(1)</script>"), 200),
+                       ("/download?file=" + quote_plus("../../../../etc/passwd"), 403),
+                       ("/ping?host=" + quote_plus("127.0.0.1;whoami"), 404)]:
+    add(time, "192.0.2.77", target, status)
+    time += timedelta(seconds=random.randint(8, 25))
+
 rows.sort(key=lambda row: row[0])
 output = Path(__file__).resolve().parent.parent / "sample_logs" / "access.log"
 with open(output, "w", encoding="utf-8", newline="\n") as file:

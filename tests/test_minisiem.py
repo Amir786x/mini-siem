@@ -3,7 +3,8 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from minisiem.detector import detect_logins as detect, detect_sqli, sort_alerts
+from minisiem.detector import detect_all, detect_logins as detect, detect_web, sort_alerts
+from minisiem.config import STANDARD
 from minisiem.parser import LoginEvent, parse_file, parse_lines
 from minisiem.report import as_html, as_text
 from minisiem import weblog
@@ -109,11 +110,14 @@ class WebTests(unittest.TestCase):
     def test_one_attack_is_one_alert(self):
         bad = "/p?id=1+OR+1=1"
         requests = weblog.parse_lines([self.request(bad, m) for m in (0, 1, 2, 30)])
-        self.assertEqual([a.count for a in detect_sqli(requests)], [3, 1])
+        self.assertEqual([a.count for a in detect_web(requests)], [3, 1])
 
     def test_sample_web_log(self):
-        alert, = detect_sqli(weblog.parse_file(SAMPLE.with_name("access.log")))
-        self.assertEqual((alert.ip, alert.count), ("192.0.2.77", 6))
+        alerts = detect_web(weblog.parse_file(SAMPLE.with_name("access.log")))
+        self.assertEqual({a.ip for a in alerts}, {"192.0.2.77"})
+        self.assertEqual({a.rule: a.count for a in alerts}, {
+            "SQL injection attempt": 6, "Cross-site scripting attempt": 1, "Path traversal attempt": 1,
+            "Command injection attempt": 1, "Website scanning": 24})
 
 
 class ReportTests(unittest.TestCase):
@@ -129,11 +133,14 @@ class ReportTests(unittest.TestCase):
 
 class SampleTests(unittest.TestCase):
     def test_sample_log(self):
-        alerts = sort_alerts(detect(parse_file(SAMPLE, 2026), 5, 5))
+        alerts = detect_all(parse_file(SAMPLE, 2026), [], STANDARD)
         self.assertEqual([(a.rule, a.ip) for a in alerts], [
             ("Login after brute force", "198.51.100.23"),
             ("Brute force", "203.0.113.45"),
+            ("Password spraying", "203.0.113.88"),
             ("Brute force", "198.51.100.23"),
+            ("Spread-out attack", "several addresses"),
+            ("Slow password guessing", "203.0.113.150"),
         ])
 
 
