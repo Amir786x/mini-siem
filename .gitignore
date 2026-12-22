@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.idea/
+report.html
+# Never upload real logs: only the made-up samples are allowed
+*.log
+!sample_logs/auth.log
+!sample_logs/access.log
