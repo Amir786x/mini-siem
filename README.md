@@ -1,8 +1,12 @@
 # mini-siem
 
+[![Tests](https://github.com/Amir786x/mini-siem/actions/workflows/tests.yml/badge.svg)](https://github.com/Amir786x/mini-siem/actions/workflows/tests.yml)
+
 A small Python tool that reads SSH login logs and web server logs, finds password guessing and SQL injection attempts, and shows them in a web report.
 
 It uses only Python's standard library, so there is nothing extra to install.
+
+![A mini-siem report showing four alerts](docs/report.png)
 
 ## Run it
 
