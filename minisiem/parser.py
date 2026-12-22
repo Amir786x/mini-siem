@@ -3,6 +3,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from minisiem.logfile import read_lines
+
 
 @dataclass
 class LoginEvent:
@@ -85,5 +87,4 @@ def parse_lines(lines, year=None):
 
 
 def parse_file(path, year=None):
-    with open(path, encoding="utf-8", errors="replace") as file:
-        return parse_lines(file, year)
+    return parse_lines(read_lines(path), year)

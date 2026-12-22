@@ -1,4 +1,8 @@
 {
   "brute_force_threshold": 5,
-  "window_minutes": 5
+  "window_minutes": 5,
+  "slow_threshold": 15,
+  "slow_hours": 24,
+  "scan_threshold": 20,
+  "ignore": []
 }

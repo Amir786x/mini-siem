@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import unquote_plus
 
+from minisiem.logfile import read_lines
+
 
 @dataclass
 class WebRequest:
@@ -20,16 +22,34 @@ LINE = re.compile(
     r'"(?P<method>[A-Z]+) (?P<target>(?:[^"\\]|\\.)*?)(?: HTTP/[\d.]+)?" (?P<status>\d{3})\b'
 )
 
-# Each pattern is a trick used in SQL injection, with a name for the report.
-SQLI_PATTERNS = [
-    ("UNION SELECT", re.compile(r"\bunion\s+(?:all\s+)?select\b")),
-    ("always-true condition", re.compile(
-        r"\b(?:or|and)\s+(?:'[^']*'\s*=\s*'|\d+\s*=\s*\d+)")),
-    ("comment after a quote", re.compile(r"'\s*(?:--|#)")),
-    ("extra SQL command", re.compile(r";\s*(?:drop|delete|insert|update|alter)\s")),
-    ("time delay", re.compile(r"\b(?:sleep|pg_sleep|benchmark)\s*\(\s*\d|\bwaitfor\s+delay\b")),
-    ("database structure lookup", re.compile(r"\binformation_schema\b")),
-]
+# Each attack has a name, a MITRE ATT&CK technique, and named tricks to look for.
+SQLI = "SQL injection attempt"
+ATTACKS = {
+    SQLI: ("T1190 Exploit Public-Facing Application", [
+        ("UNION SELECT", r"\bunion\s+(?:all\s+)?select\b"),
+        ("always-true condition", r"\b(?:or|and)\s+(?:'[^']*'\s*=\s*'|\d+\s*=\s*\d+)"),
+        ("comment after a quote", r"'\s*(?:--|#)"),
+        ("extra SQL command", r";\s*(?:drop|delete|insert|update|alter)\s"),
+        ("time delay", r"\b(?:sleep|pg_sleep|benchmark)\s*\(\s*\d|\bwaitfor\s+delay\b"),
+        ("database structure lookup", r"\binformation_schema\b"),
+    ]),
+    "Cross-site scripting attempt": ("T1059.007 JavaScript", [
+        ("script tag", r"<\s*script\b"),
+        ("javascript link", r"javascript:"),
+        ("code in an event", r"[\s\"'/]on(?:error|load|click|mouseover|focus)\s*="),
+    ]),
+    "Path traversal attempt": ("T1190 Exploit Public-Facing Application", [
+        ("../ to climb folders", r"(?:\.\.[/\\]){2,}"),
+        ("system password file", r"/etc/(?:passwd|shadow)\b"),
+        ("Windows system file", r"\bwin\.ini\b"),
+    ]),
+    "Command injection attempt": ("T1190 Exploit Public-Facing Application", [
+        ("system command", r"(?:;|\||&&|\$\()\s*(?:cat|whoami|wget|curl|nc|bash|ping|powershell)\b"),
+        ("Log4Shell", r"\$\{(?:jndi|lower|upper|::-|env):"),
+    ]),
+}
+ATTACKS = {name: (technique, [(trick, re.compile(pattern)) for trick, pattern in tricks])
+           for name, (technique, tricks) in ATTACKS.items()}
 
 
 def parse_lines(lines):
@@ -48,14 +68,23 @@ def parse_lines(lines):
 
 
 def parse_file(path):
-    with open(path, encoding="utf-8", errors="replace") as file:
-        return parse_lines(file)
+    return parse_lines(read_lines(path))
 
 
-def sqli_tricks(target):
-    """Return the names of any SQL injection tricks in a web address."""
+def find_tricks(target):
+    """Return {attack: [tricks]} for a web address."""
     # Attackers hide attacks with encoding (%27 is '), sometimes twice,
     # and with SQL comments in place of spaces, so undo both first.
     text = unquote_plus(unquote_plus(target)).lower()
     text = re.sub(r"/\*.*?\*/", " ", text)
-    return [name for name, pattern in SQLI_PATTERNS if pattern.search(text)]
+    found = {}
+    for attack, (_, tricks) in ATTACKS.items():
+        names = [name for name, pattern in tricks if pattern.search(text)]
+        if names:
+            found[attack] = names
+    return found
+
+
+def sqli_tricks(target):
+    """Return the names of any SQL injection tricks in a web address."""
+    return find_tricks(target).get(SQLI, [])
